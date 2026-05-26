@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#e63946" />
+<title>StoryVerse — Read & Write Stories</title>
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="icon" href="https://api.iconify.design/tabler:book-2.svg?color=%23e63946" type="image/svg+xml" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css">
+<style>
+:root{
+  --accent:#e63946;--accent-soft:#fff0f0;--bg:#f9f9f9;--surface:#fff;
+  --text:#0f0f0f;--muted:#606060;--border:#e5e5e5;--chip:#f2f2f2;--chip-active:#0f0f0f;
+  --topbar-h:56px;--bottomnav-h:56px;
+  --safe-top:env(safe-area-inset-top);--safe-bottom:env(safe-area-inset-bottom);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Inter,sans-serif;font-size:14px;overscroll-behavior-y:none}
+button{font-family:inherit;color:inherit}
+a{color:inherit;text-decoration:none}
+img{display:block;max-width:100%}
+
+/* ---------- App shell ---------- */
+.app{min-height:100vh;padding-top:calc(var(--topbar-h) + var(--safe-top));
+  padding-bottom:calc(var(--bottomnav-h) + var(--safe-bottom))}
+
+/* Top bar */
+.topbar{position:fixed;top:0;left:0;right:0;height:calc(var(--topbar-h) + var(--safe-top));
+  padding-top:var(--safe-top);background:#fff;display:flex;align-items:center;
+  gap:6px;padding-left:12px;padding-right:8px;z-index:50;border-bottom:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:4px;font-weight:700;font-size:18px;letter-spacing:-.5px}
+.brand i{color:var(--accent);font-size:24px}
+.brand small{color:var(--muted);font-size:10px;margin-left:2px;vertical-align:super}
+.top-actions{margin-left:auto;display:flex;align-items:center;gap:2px}
+.icon-btn{background:none;border:none;cursor:pointer;width:40px;height:40px;
+  border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#0f0f0f;position:relative}
+.icon-btn:active{background:#eee}
+.icon-btn i{font-size:22px}
+.icon-btn .dot{position:absolute;top:9px;right:9px;width:8px;height:8px;border-radius:50%;background:var(--accent);border:2px solid #fff}
+.avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#e63946,#f4a261);
+  color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;border:none;cursor:pointer}
+
+/* Search overlay */
+.search-overlay{position:fixed;inset:0;background:#fff;z-index:200;display:none;flex-direction:column;padding-top:var(--safe-top)}
+.search-overlay.open{display:flex}
+.search-bar{display:flex;align-items:center;height:var(--topbar-h);padding:0 8px;border-bottom:1px solid var(--border);gap:8px}
+.search-bar input{flex:1;border:none;outline:none;font-size:16px;background:transparent;height:100%}
+
+/* Category chips */
+.chips{position:fixed;top:calc(var(--topbar-h) + var(--safe-top));left:0;right:0;z-index:40;
+  background:rgba(255,255,255,.96);backdrop-filter:saturate(180%) blur(8px);
+  display:flex;gap:8px;overflow-x:auto;padding:10px 12px;border-bottom:1px solid var(--border);scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex-shrink:0;background:var(--chip);border:none;padding:7px 12px;border-radius:8px;
+  font-size:13px;font-weight:500;cursor:pointer;color:#0f0f0f;white-space:nowrap}
+.chip.active{background:var(--chip-active);color:#fff}
+
+.page{padding:calc(48px + 8px) 0 0}
+.page-pad{padding:0 0 16px}
+
+/* Cards (YouTube-like vertical feed on mobile) */
+.feed{display:flex;flex-direction:column;gap:18px;padding-bottom:8px}
+.vcard{cursor:pointer;background:transparent}
+.vcard .cover{position:relative;width:100%;aspect-ratio:16/9;background:#ddd;
+  background-size:cover;background-position:center;overflow:hidden}
+.vcard .cover .duration{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.85);
+  color:#fff;font-size:11px;padding:2px 6px;border-radius:4px;font-weight:600}
+.vcard .cover .badges{position:absolute;left:8px;top:8px;display:flex;gap:4px}
+.badge{font-size:10px;font-weight:700;text-transform:uppercase;padding:3px 7px;border-radius:4px;letter-spacing:.4px}
+.badge-trend{background:var(--accent);color:#fff}
+.badge-new{background:#1a73e8;color:#fff}
+.badge-lock{background:rgba(0,0,0,.75);color:#ffd166;display:inline-flex;gap:3px;align-items:center}
+.vcard .meta{display:flex;gap:12px;padding:10px 12px 0}
+.vcard .meta .av{width:36px;height:36px;border-radius:50%;background:#ddd;background-size:cover;flex-shrink:0}
+.vcard .meta .info{flex:1;min-width:0}
+.vcard .title{margin:0;font-size:15px;font-weight:600;line-height:1.3;color:var(--text);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vcard .sub{margin:4px 0 0;font-size:12px;color:var(--muted);line-height:1.3}
+.vcard .menu{align-self:flex-start;color:var(--muted);background:none;border:none;padding:4px;cursor:pointer}
+
+/* Shorts row (Flash Stories) */
+.shorts{padding:8px 0 18px;border-bottom:1px solid var(--border);margin-bottom:14px}
+.shorts h2{font-size:16px;font-weight:700;margin:0 12px 10px;display:flex;align-items:center;gap:6px}
+.shorts h2 i{color:var(--accent)}
+.shorts-row{display:flex;gap:8px;overflow-x:auto;padding:0 12px;scrollbar-width:none}
+.shorts-row::-webkit-scrollbar{display:none}
+.short{flex-shrink:0;width:150px;aspect-ratio:9/16;border-radius:12px;background:#222;
+  background-size:cover;background-position:center;position:relative;color:#fff;cursor:pointer;overflow:hidden}
+.short::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.7),transparent 50%)}
+.short .lbl{position:absolute;bottom:8px;left:8px;right:8px;z-index:1;font-size:12px;font-weight:600;line-height:1.2;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.short .views{position:absolute;top:8px;left:8px;z-index:1;background:rgba(0,0,0,.5);padding:2px 6px;border-radius:4px;font-size:10px}
+
+/* Bottom nav */
+.bottomnav{position:fixed;bottom:0;left:0;right:0;height:calc(var(--bottomnav-h) + var(--safe-bottom));
+  padding-bottom:var(--safe-bottom);background:#fff;border-top:1px solid var(--border);
+  display:flex;align-items:stretch;z-index:60}
+.bottomnav button{flex:1;background:none;border:none;cursor:pointer;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:2px;color:#0f0f0f;font-size:10px;font-weight:500;padding:6px 2px}
+.bottomnav button i{font-size:22px}
+.bottomnav button.active{color:var(--accent)}
+.bottomnav .create{position:relative}
+.bottomnav .create .plus{width:42px;height:42px;border-radius:50%;background:#0f0f0f;color:#fff;
+  display:flex;align-items:center;justify-content:center;margin-top:-4px}
+.bottomnav .create.active .plus{background:var(--accent)}
+
+/* Landing */
+.landing{min-height:100vh;background:linear-gradient(180deg,#fff,#fff0f0 80%);padding:24px 20px 40px;display:flex;flex-direction:column}
+.landing .logo-row{display:flex;align-items:center;gap:8px;font-weight:700;font-size:22px}
+.landing .logo-row i{color:var(--accent);font-size:28px}
+.landing .hero{flex:1;display:flex;flex-direction:column;justify-content:center;padding:32px 0;text-align:left}
+.landing h1{font-size:38px;line-height:1.1;margin:0 0 14px;letter-spacing:-1px;font-weight:800}
+.landing h1 span{color:var(--accent)}
+.landing p.lead{font-size:16px;color:var(--muted);line-height:1.5;margin:0 0 24px}
+.landing .cta-row{display:flex;flex-direction:column;gap:10px;margin-bottom:28px}
+.btn{padding:14px 20px;border-radius:999px;border:none;font-size:15px;font-weight:600;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:active{background:#c92e3b}
+.btn-outline{background:#fff;color:#0f0f0f;border:1px solid var(--border)}
+.landing .feats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:8px}
+.feat{background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px}
+.feat i{color:var(--accent);font-size:22px;display:block;margin-bottom:6px}
+.feat b{display:block;font-size:13px;margin-bottom:2px}
+.feat span{color:var(--muted);font-size:11px;line-height:1.4}
+
+/* Story detail */
+.story-cover{width:100%;aspect-ratio:16/9;background:#222;background-size:cover;background-position:center}
+.story-body{padding:14px}
+.story-title{font-size:18px;font-weight:600;margin:0 0 6px;line-height:1.3}
+.story-stats{font-size:12px;color:var(--muted);margin:0 0 12px}
+.action-row{display:flex;gap:8px;overflow-x:auto;margin:0 0 14px;padding-bottom:4px;scrollbar-width:none}
+.action-row::-webkit-scrollbar{display:none}
+.action-chip{flex-shrink:0;background:var(--chip);border:none;padding:8px 14px;border-radius:999px;
+  display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer;color:#0f0f0f}
+.action-chip.primary{background:var(--accent);color:#fff}
+.author-row{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);margin-bottom:14px}
+.author-row .av{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#e63946,#f4a261)}
+.author-row .nm{flex:1}
+.author-row .nm b{display:block;font-size:14px}
+.author-row .nm small{color:var(--muted);font-size:11px}
+.author-row button{background:#0f0f0f;color:#fff;border:none;padding:8px 16px;border-radius:999px;font-weight:600;font-size:13px;cursor:pointer}
+.chapter-pills{display:flex;gap:6px;overflow-x:auto;margin-bottom:14px;padding-bottom:4px;scrollbar-width:none}
+.chapter-pills::-webkit-scrollbar{display:none}
+.cpill{flex-shrink:0;padding:6px 12px;border-radius:8px;background:var(--chip);border:none;font-size:12px;cursor:pointer;font-weight:500}
+.cpill.active{background:#0f0f0f;color:#fff}
+.reader{background:#fff;padding:18px;border-radius:12px;font-size:16px;line-height:1.7;color:#222;border:1px solid var(--border)}
+.reader h2{margin-top:0;font-size:18px}
+.lock-wall{margin-top:14px;background:#fff;border:1.5px solid var(--accent);border-radius:14px;padding:22px;text-align:center}
+.lock-wall i{font-size:32px;color:var(--accent)}
+.lock-wall h3{margin:8px 0 4px}
+.lock-wall p{color:var(--muted);font-size:13px;margin:0 0 14px}
+
+/* Comments */
+.comments{margin-top:18px}
+.comments h3{font-size:15px;font-weight:700;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+.comment{display:flex;gap:10px;margin-bottom:14px}
+.comment .av{width:32px;height:32px;border-radius:50%;background:#ccc;flex-shrink:0;
+  background:linear-gradient(135deg,#1a73e8,#34a853)}
+.comment .body{flex:1}
+.comment .head{font-size:12px;color:var(--muted);margin-bottom:2px}
+.comment .head b{color:#0f0f0f;font-weight:600;margin-right:6px;font-size:13px}
+.comment .text{font-size:14px;line-height:1.4;color:#0f0f0f}
+.comment .actions{display:flex;gap:14px;margin-top:6px;color:var(--muted);font-size:12px}
+.comment .actions button{background:none;border:none;color:inherit;display:flex;align-items:center;gap:3px;cursor:pointer;padding:0;font-size:12px}
+.comment-box{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);margin-bottom:14px}
+.comment-box input{flex:1;border:none;border-bottom:1px solid var(--border);background:transparent;
+  padding:8px 0;font-size:14px;outline:none}
+
+/* Studio tabs */
+.studio-head{padding:16px 14px 8px;background:#fff;border-bottom:1px solid var(--border)}
+.studio-head h1{margin:0;font-size:20px;font-weight:700;display:flex;align-items:center;gap:8px}
+.studio-head h1 i{color:var(--accent)}
+.studio-head p{margin:4px 0 0;font-size:13px;color:var(--muted)}
+.tabs{display:flex;gap:0;overflow-x:auto;background:#fff;border-bottom:1px solid var(--border);
+  position:sticky;top:calc(var(--topbar-h) + var(--safe-top));z-index:30;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex-shrink:0;background:none;border:none;padding:14px 16px;font-size:13px;font-weight:600;
+  color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+
+.studio-body{padding:14px}
+.kpi-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:18px}
+.kpi{background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px}
+.kpi small{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+.kpi b{display:block;font-size:22px;margin-top:4px;font-weight:700}
+.kpi .delta{font-size:11px;margin-top:4px;color:#2d6a2d;display:flex;align-items:center;gap:2px}
+.kpi .delta.down{color:var(--accent)}
+
+.panel{background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:14px}
+.panel h3{margin:0 0 12px;font-size:14px;font-weight:700;display:flex;align-items:center;gap:6px}
+.panel h3 i{color:var(--accent)}
+
+/* Realtime */
+.rt-num{font-size:42px;font-weight:800;line-height:1}
+.rt-num small{font-size:12px;color:var(--muted);font-weight:500;display:block;margin-top:4px}
+.spark{width:100%;height:80px;margin-top:10px}
+.live-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block;
+  margin-right:6px;animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* Top list rows */
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f2f2f2}
+.row:last-child{border:none}
+.row .rk{font-weight:700;color:var(--muted);width:18px;font-size:13px}
+.row .nm{flex:1;font-size:13px;font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .vl{font-size:13px;color:var(--muted);font-weight:600}
+.row .bar{flex:1;height:6px;background:#f2f2f2;border-radius:3px;overflow:hidden}
+.row .bar span{display:block;height:100%;background:var(--accent)}
+
+.geo-row{display:flex;align-items:center;gap:10px;padding:8px 0}
+.geo-flag{width:28px;height:20px;background:#ddd;border-radius:3px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#555}
+
+/* Modal */
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:300;align-items:flex-end;justify-content:center}
+.modal.open{display:flex;animation:fade .2s}
+@keyframes fade{from{opacity:0}}
+.sheet{background:#fff;width:100%;max-width:480px;border-radius:18px 18px 0 0;padding:24px 20px calc(20px + var(--safe-bottom));
+  max-height:92vh;overflow-y:auto;position:relative;animation:slideup .25s}
+@keyframes slideup{from{transform:translateY(100%)}}
+.sheet .grip{width:36px;height:4px;background:#ddd;border-radius:2px;margin:-8px auto 14px}
+.sheet h2{margin:0 0 4px;font-size:20px}
+.sheet .sub{color:var(--muted);font-size:13px;margin-bottom:18px}
+.sheet .close{position:absolute;right:12px;top:12px;background:none;border:none;font-size:22px;color:#999;cursor:pointer}
+.fg{margin-bottom:12px}
+.fg label{display:block;font-size:12px;font-weight:600;margin-bottom:6px;color:#444}
+.fg input,.fg select,.fg textarea{width:100%;padding:12px;border:1px solid var(--border);
+  border-radius:10px;font-size:15px;font-family:inherit;outline:none}
+.fg input:focus,.fg textarea:focus{border-color:var(--accent)}
+.role-toggle{display:flex;gap:8px;margin-bottom:14px}
+.role-toggle button{flex:1;padding:14px;border:1.5px solid var(--border);background:#fff;
+  border-radius:10px;cursor:pointer;font-size:13px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:6px}
+.role-toggle button i{font-size:22px;color:var(--accent)}
+.role-toggle button.active{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.tab-switch{display:flex;border-bottom:1px solid var(--border);margin-bottom:18px}
+.tab-switch button{flex:1;padding:12px;background:none;border:none;cursor:pointer;font-size:14px;font-weight:600;
+  color:#999;border-bottom:2px solid transparent}
+.tab-switch button.active{color:var(--accent);border-bottom-color:var(--accent)}
+.modal-foot{text-align:center;margin-top:12px;font-size:13px;color:var(--muted)}
+.modal-foot a{color:var(--accent);font-weight:600;cursor:pointer}
+
+/* Toast */
+.toast{position:fixed;left:50%;bottom:calc(var(--bottomnav-h) + var(--safe-bottom) + 16px);
+  transform:translateX(-50%) translateY(20px);background:#0f0f0f;color:#fff;padding:12px 20px;
+  border-radius:8px;font-size:13px;z-index:400;opacity:0;pointer-events:none;transition:.25s;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* Write */
+.write-form{padding:14px;display:flex;flex-direction:column;gap:12px}
+.write-form textarea{min-height:280px;resize:vertical;font-family:Georgia,serif;line-height:1.7;font-size:16px}
+
+/* Empty */
+.empty{padding:60px 20px;text-align:center;color:var(--muted)}
+.empty i{font-size:48px;display:block;margin-bottom:10px;opacity:.5}
+
+/* ---------- Desktop adjustments (kept simple, mobile-first stays the main layout) ---------- */
+@media(min-width:900px){
+  :root{--topbar-h:60px}
+  .app{padding-bottom:0}
+  .bottomnav{display:none}
+  body.has-side .page{padding-left:240px}
+  body.has-side .chips{left:240px}
+  body.has-side .tabs{left:240px}
+  .sidebar{display:flex}
+  .feed{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px;padding:0 16px}
+  .vcard .cover{border-radius:12px}
+}
+.sidebar{display:none;position:fixed;top:calc(var(--topbar-h) + var(--safe-top));bottom:0;left:0;width:240px;
+  background:#fff;border-right:1px solid var(--border);padding:8px;flex-direction:column;gap:2px;overflow-y:auto;z-index:45}
+.sidebar button{display:flex;align-items:center;gap:14px;padding:10px 12px;border:none;background:none;
+  border-radius:10px;cursor:pointer;font-size:14px;color:#0f0f0f;text-align:left;width:100%}
+.sidebar button:hover{background:#f2f2f2}
+.sidebar button.active{background:#f2f2f2;font-weight:600}
+.sidebar button i{font-size:22px}
+.sidebar .sep{height:1px;background:var(--border);margin:8px 4px}
+.sidebar h4{margin:10px 12px 4px;font-size:11px;text-transform:uppercase;color:#888;letter-spacing:.5px}
+
+/* Hide elements when on landing */
+body.landing-mode .topbar,body.landing-mode .bottomnav,body.landing-mode .chips,body.landing-mode .sidebar{display:none!important}
+body.landing-mode .app{padding:0}
+</style>
+</head>
+<body class="landing-mode">
+
+<!-- Landing -->
+<section id="landingPage" class="landing">
+  <div class="logo-row"><i class="ti ti-book-2"></i> StoryVerse</div>
+  <div class="hero">
+    <h1>Watch stories <br/>like you watch <span>videos.</span></h1>
+    <p class="lead">Endless serialized fiction. Trending chapters, real-time comments, shorts, and creator analytics — all in one place.</p>
+    <div class="cta-row">
+      <button class="btn btn-primary" onclick="enterApp()">Get Started</button>
+      <button class="btn btn-outline" onclick="openAuth('signin')"><i class="ti ti-user"></i> Sign In</button>
+    </div>
+    <div class="feats">
+      <div class="feat"><i class="ti ti-flame"></i><b>Trending feed</b><span>Stories ranked by reads, votes & velocity.</span></div>
+      <div class="feat"><i class="ti ti-bolt"></i><b>Flash stories</b><span>Snackable vertical reads.</span></div>
+      <div class="feat"><i class="ti ti-pencil"></i><b>Creator studio</b><span>Realtime, analytics, geography, earnings.</span></div>
+      <div class="feat"><i class="ti ti-message-circle"></i><b>Live comments</b><span>Chat with readers per chapter.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- Top bar -->
+<header class="topbar">
+  <button class="icon-btn" id="menuBtn" onclick="toggleSidebar()"><i class="ti ti-menu-2"></i></button>
+  <div class="brand"><i class="ti ti-book-2"></i> StoryVerse</div>
+  <div class="top-actions">
+    <button class="icon-btn" onclick="openSearch()"><i class="ti ti-search"></i></button>
+    <button class="icon-btn" onclick="toast('No new notifications')"><i class="ti ti-bell"></i><span class="dot"></span></button>
+    <button class="avatar" onclick="openAuth('signin')">G</button>
+  </div>
+</header>
+
+<!-- Sidebar (desktop) -->
+<aside class="sidebar" id="sidebar">
+  <button class="active" onclick="go('home')"><i class="ti ti-home"></i> Home</button>
+  <button onclick="go('shorts')"><i class="ti ti-bolt"></i> Flash</button>
+  <button onclick="go('library')"><i class="ti ti-bookmark"></i> Library</button>
+  <button onclick="go('studio')"><i class="ti ti-chart-bar"></i> Studio</button>
+  <div class="sep"></div>
+  <h4>Explore</h4>
+  <button onclick="go('home');setCat('Trending')"><i class="ti ti-flame"></i> Trending</button>
+  <button onclick="go('home');setCat('Romance')"><i class="ti ti-heart"></i> Romance</button>
+  <button onclick="go('home');setCat('Fantasy')"><i class="ti ti-wand"></i> Fantasy</button>
+  <button onclick="go('home');setCat('Mystery')"><i class="ti ti-eye"></i> Mystery</button>
+  <button onclick="go('home');setCat('Sci-Fi')"><i class="ti ti-rocket"></i> Sci-Fi</button>
+</aside>
+
+<!-- Category chips (Home only) -->
+<nav class="chips" id="chips"></nav>
+
+<!-- Main pages -->
+<main class="app">
+  <section class="page" id="page"></section>
+</main>
+
+<!-- Bottom nav -->
+<nav class="bottomnav" id="bottomnav">
+  <button class="active" data-route="home" onclick="go('home')"><i class="ti ti-home"></i>Home</button>
+  <button data-route="shorts" onclick="go('shorts')"><i class="ti ti-bolt"></i>Flash</button>
+  <button class="create" data-route="write" onclick="go('write')"><span class="plus"><i class="ti ti-plus"></i></span></button>
+  <button data-route="library" onclick="go('library')"><i class="ti ti-bookmark"></i>Library</button>
+  <button data-route="studio" onclick="go('studio')"><i class="ti ti-user-circle"></i>Studio</button>
+</nav>
+
+<!-- Search overlay -->
+<div class="search-overlay" id="searchOverlay">
+  <div class="search-bar">
+    <button class="icon-btn" onclick="closeSearch()"><i class="ti ti-arrow-left"></i></button>
+    <input id="searchInput" placeholder="Search stories, authors, genres..." />
+    <button class="icon-btn" onclick="runSearch()"><i class="ti ti-search"></i></button>
+  </div>
+  <div style="padding:16px;color:var(--muted);font-size:13px">Try: "moonlit kingdoms", "noir", "office romance"</div>
+</div>
+
+<!-- Auth modal -->
+<div class="modal" id="authModal">
+  <div class="sheet">
+    <div class="grip"></div>
+    <button class="close" onclick="closeAuth()"><i class="ti ti-x"></i></button>
+    <div class="tab-switch">
+      <button id="tabSignIn" class="active" onclick="switchAuth('signin')">Sign In</button>
+      <button id="tabSignUp" onclick="switchAuth('signup')">Sign Up</button>
+    </div>
+    <div id="signinView">
+      <h2>Welcome back</h2>
+      <p class="sub">Sign in to continue your reading journey.</p>
+      <div class="fg"><label>Email</label><input type="email" placeholder="you@example.com" /></div>
+      <div class="fg"><label>Password</label><input type="password" placeholder="Your password" /></div>
+      <button class="btn btn-primary" onclick="doAuth()">Sign In</button>
+      <div class="modal-foot">New here? <a onclick="switchAuth('signup')">Create an account</a></div>
+    </div>
+    <div id="signupView" style="display:none">
+      <h2>Join StoryVerse</h2>
+      <p class="sub">Choose how you want to start.</p>
+      <div class="role-toggle">
+        <button class="active" id="roleReader" onclick="setRole('reader')"><i class="ti ti-book"></i> Reader</button>
+        <button id="roleWriter" onclick="setRole('writer')"><i class="ti ti-pencil"></i> Writer</button>
+      </div>
+      <div class="fg"><label>Full name</label><input placeholder="Your name" /></div>
+      <div class="fg"><label>Email</label><input type="email" placeholder="you@example.com" /></div>
+      <div class="fg"><label>Password</label><input type="password" placeholder="At least 8 characters" /></div>
+      <button class="btn btn-primary" onclick="doAuth()">Create account</button>
+      <div class="modal-foot">Already a member? <a onclick="switchAuth('signin')">Sign in</a></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ====================== DATA ====================== */
+const COVERS = [
+  'https://images.unsplash.com/photo-1518972559570-7cc1309f3229?w=800',
+  'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=800',
+  'https://images.unsplash.com/photo-1542204165-65bf26472b9b?w=800',
+  'https://images.unsplash.com/photo-1495446815901-a7297e633e8d?w=800',
+  'https://images.unsplash.com/photo-1532012197267-da84d127e765?w=800',
+  'https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=800',
+  'https://images.unsplash.com/photo-1473177104440-ffee2f376098?w=800',
+  'https://images.unsplash.com/photo-1457369804613-52c61a468e7d?w=800',
+  'https://images.unsplash.com/photo-1455390582262-044cdead277a?w=800',
+  'https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?w=800',
+  'https://images.unsplash.com/photo-1485322551133-3a4c27a9d925?w=800',
+  'https://images.unsplash.com/photo-1502082553048-f009c37129b9?w=800'
+];
+const GENRES = ['All','Trending','New','Romance','Fantasy','Mystery','Thriller','Sci-Fi','Horror','Historical','Adventure','Poetry','Drama'];
+const STORIES = [
+  {id:1,title:'The Moonlit Kingdom',author:'Aria Vance',genre:'Fantasy',reads:'1.2M',time:'2 days ago',chapters:24,len:'12 min',trending:true,locked:false,desc:'A young heir uncovers a treaty written in starlight.'},
+  {id:2,title:'Last Train to Kyoto',author:'Hiro Takemoto',genre:'Mystery',reads:'847K',time:'1 week ago',chapters:18,len:'9 min',trending:true,locked:true,desc:'Three strangers, one cabin, one impossible confession.'},
+  {id:3,title:'Coffee at 5 AM',author:'Mara Lin',genre:'Romance',reads:'2.4M',time:'4 days ago',chapters:32,len:'6 min',new:true,locked:false,desc:'Two baristas, one shift that wouldn\'t end.'},
+  {id:4,title:'Voidwalker Protocol',author:'Dr. K. Reyes',genre:'Sci-Fi',reads:'612K',time:'3 days ago',chapters:15,len:'14 min',trending:true,locked:true,desc:'An astronaut wakes up on a ship that doesn\'t exist.'},
+  {id:5,title:'The Cabin at Mile 47',author:'J.P. Hollis',genre:'Horror',reads:'389K',time:'5 days ago',chapters:11,len:'10 min',new:true,locked:false,desc:'They said the trail was closed. It wasn\'t.'},
+  {id:6,title:'Embers of the Republic',author:'Lila Castellanos',genre:'Historical',reads:'528K',time:'2 weeks ago',chapters:42,len:'18 min',locked:true,desc:'A senator\'s daughter, a forbidden ledger, an empire to burn.'},
+  {id:7,title:'Saltwater Vows',author:'Noor Imani',genre:'Romance',reads:'1.7M',time:'6 days ago',chapters:28,len:'8 min',trending:true,locked:false,desc:'A lighthouse keeper, a runaway bride.'},
+  {id:8,title:'The Quiet Map',author:'Owen Whitlock',genre:'Adventure',reads:'231K',time:'1 day ago',chapters:9,len:'11 min',new:true,locked:false,desc:'Cartographers of a country that vanished.'},
+  {id:9,title:'Glass Garden',author:'Sienna Park',genre:'Drama',reads:'944K',time:'3 weeks ago',chapters:36,len:'15 min',locked:true,desc:'Three sisters inherit more than the estate.'}
+];
+STORIES.forEach((s,i)=>s.cover=COVERS[i%COVERS.length]);
+const SHORTS = STORIES.slice(0,8).map(s=>({id:s.id,title:s.title,cover:s.cover,views:Math.floor(Math.random()*900+100)+'K'}));
+
+const COMMENTS = [
+  {user:'BookwormBetty',time:'2h',text:'Chapter 12 wrecked me. The lighthouse scene — chef\'s kiss.',likes:218},
+  {user:'midnight_reader',time:'5h',text:'Plot twist out of nowhere. I need chapter 25 NOW.',likes:97},
+  {user:'Inkwell',time:'1d',text:'The prose feels like Ishiguro. Subscribing.',likes:54}
+];
+
+const STATE = {route:'home',category:'All',story:null,searchTerm:''};
+
+/* ====================== ROUTER ====================== */
+function go(route, opts={}){
+  STATE.route = route;
+  if (opts.story) STATE.story = opts.story;
+  document.querySelectorAll('.bottomnav button').forEach(b=>b.classList.toggle('active',b.dataset.route===route));
+  document.querySelectorAll('.sidebar button').forEach(b=>b.classList.remove('active'));
+  const chips = document.getElementById('chips');
+  chips.style.display = route==='home' ? 'flex' : 'none';
+  const page = document.getElementById('page');
+  page.style.paddingTop = route==='home' ? 'calc(48px + 8px)' : '0';
+  if (route==='home') page.innerHTML = renderHome();
+  else if (route==='shorts') page.innerHTML = renderShorts();
+  else if (route==='library') page.innerHTML = renderLibrary();
+  else if (route==='studio') page.innerHTML = renderStudio();
+  else if (route==='write') page.innerHTML = renderWrite();
+  else if (route==='story') page.innerHTML = renderStory();
+  window.scrollTo(0,0);
+}
+
+function enterApp(){
+  document.body.classList.remove('landing-mode');
+  document.body.classList.add('has-side');
+  document.getElementById('landingPage').style.display='none';
+  renderChips();
+  go('home');
+}
+
+/* ====================== HOME ====================== */
+function renderChips(){
+  document.getElementById('chips').innerHTML = GENRES.map(g=>
+    `<button class="chip ${g===STATE.category?'active':''}" onclick="setCat('${g}')">${g}</button>`
+  ).join('');
+}
+function setCat(g){STATE.category=g;renderChips();go('home');}
+
+function renderHome(){
+  let list = STORIES.slice();
+  if (STATE.category==='Trending') list = list.filter(s=>s.trending);
+  else if (STATE.category==='New') list = list.filter(s=>s.new);
+  else if (STATE.category!=='All') list = list.filter(s=>s.genre===STATE.category);
+  if (STATE.searchTerm) list = list.filter(s=>(s.title+s.author+s.genre).toLowerCase().includes(STATE.searchTerm.toLowerCase()));
+
+  const shortsBlock = `
+    <div class="shorts">
+      <h2><i class="ti ti-bolt"></i> Flash Stories</h2>
+      <div class="shorts-row">
+        ${SHORTS.map(s=>`<div class="short" style="background-image:url('${s.cover}')" onclick="go('story',{story:${s.id}})">
+          <div class="views"><i class="ti ti-eye" style="font-size:10px;vertical-align:middle"></i> ${s.views}</div>
+          <div class="lbl">${s.title}</div>
+        </div>`).join('')}
+      </div>
+    </div>`;
+
+  if (!list.length) return shortsBlock + `<div class="empty"><i class="ti ti-mood-empty"></i>No stories match this filter.</div>`;
+
+  const cards = list.map(s=>{
+    const badges = [];
+    if (s.trending) badges.push('<span class="badge badge-trend">Trending</span>');
+    if (s.new) badges.push('<span class="badge badge-new">New</span>');
+    if (s.locked) badges.push('<span class="badge badge-lock"><i class="ti ti-lock" style="font-size:10px"></i>Premium</span>');
+    return `<article class="vcard" onclick="go('story',{story:${s.id}})">
+      <div class="cover" style="background-image:url('${s.cover}')">
+        <div class="badges">${badges.join('')}</div>
+        <div class="duration">${s.len}</div>
+      </div>
+      <div class="meta">
+        <div class="av" style="background:linear-gradient(135deg,#${Math.floor(Math.random()*16777215).toString(16).padStart(6,'0')},#888)"></div>
+        <div class="info">
+          <h3 class="title">${s.title}</h3>
+          <p class="sub">${s.author} · ${s.genre}</p>
+          <p class="sub">${s.reads} reads · ${s.time}</p>
+        </div>
+        <button class="menu"><i class="ti ti-dots-vertical"></i></button>
+      </div>
+    </article>`;
+  }).join('');
+
+  return shortsBlock + `<div class="feed">${cards}</div>`;
+}
+
+/* ====================== SHORTS ====================== */
+function renderShorts(){
+  return `<div style="padding:14px"><h1 style="margin:0 0 12px;font-size:20px;display:flex;align-items:center;gap:8px"><i class="ti ti-bolt" style="color:var(--accent)"></i> Flash Stories</h1>
+    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">
+      ${STORIES.map(s=>`<div class="short" style="background-image:url('${s.cover}');width:auto;aspect-ratio:9/16" onclick="go('story',{story:${s.id}})">
+        <div class="views"><i class="ti ti-eye" style="font-size:10px"></i> ${Math.floor(Math.random()*900+100)}K</div>
+        <div class="lbl">${s.title}</div>
+      </div>`).join('')}
+    </div></div>`;
+}
+
+/* ====================== LIBRARY ====================== */
+function renderLibrary(){
+  return `<div style="padding:14px">
+    <h1 style="margin:0 0 12px;font-size:20px"><i class="ti ti-bookmark" style="color:var(--accent)"></i> Your Library</h1>
+    <div class="tabs" style="position:static;margin:0 -14px 14px">
+      <button class="tab active">History</button>
+      <button class="tab">Saved</button>
+      <button class="tab">Following</button>
+      <button class="tab">Downloads</button>
+    </div>
+    <div class="feed">
+      ${STORIES.slice(0,4).map(s=>`<article class="vcard" onclick="go('story',{story:${s.id}})">
+        <div class="cover" style="background-image:url('${s.cover}')"><div class="duration">${s.len}</div></div>
+        <div class="meta"><div class="info"><h3 class="title">${s.title}</h3><p class="sub">${s.author} · ${s.reads} reads</p></div></div>
+      </article>`).join('')}
+    </div></div>`;
+}
+
+/* ====================== STORY DETAIL ====================== */
+function renderStory(){
+  const s = STORIES.find(x=>x.id===STATE.story) || STORIES[0];
+  return `
+    <div class="story-cover" style="background-image:url('${s.cover}')"></div>
+    <div class="story-body">
+      <h1 class="story-title">${s.title}</h1>
+      <p class="story-stats">${s.reads} reads · ${s.time} · ${s.chapters} chapters · ${s.genre}</p>
+      <div class="action-row">
+        <button class="action-chip primary"><i class="ti ti-player-play"></i> Read Chapter 1</button>
+        <button class="action-chip"><i class="ti ti-thumb-up"></i> 12K</button>
+        <button class="action-chip"><i class="ti ti-thumb-down"></i></button>
+        <button class="action-chip"><i class="ti ti-share-3"></i> Share</button>
+        <button class="action-chip"><i class="ti ti-download"></i> Save</button>
+        <button class="action-chip"><i class="ti ti-bookmark"></i> Library</button>
+      </div>
+      <div class="author-row">
+        <div class="av"></div>
+        <div class="nm"><b>${s.author}</b><small>248K followers</small></div>
+        <button>Follow</button>
+      </div>
+      <div class="chapter-pills">
+        ${Array.from({length:Math.min(s.chapters,10)},(_,i)=>`<button class="cpill ${i===0?'active':''}">Ch ${i+1}</button>`).join('')}
+      </div>
+      <div class="reader">
+        <h2>Chapter 1 — ${s.title.split(' ').slice(0,2).join(' ')}</h2>
+        <p>${s.desc}</p>
+        <p>The wind cut across the harbor like a blade through silk, and for a moment she forgot why she had come at all. The lanterns rocked in the rigging, throwing copper light across faces she did not yet know but would, by morning, remember for the rest of her life.</p>
+        <p>Somewhere down the pier a bell rang twice — the signal her mother had once warned her about. Two rings: a stranger was looking for her.</p>
+        ${s.locked?'':'<p>She straightened her coat, set her jaw, and stepped onto the gangway, the boards groaning under boots not made for sea.</p>'}
+      </div>
+      ${s.locked?`<div class="lock-wall">
+        <i class="ti ti-lock"></i>
+        <h3>Unlock this story</h3>
+        <p>Continue reading and support the writer.</p>
+        <button class="btn btn-primary" onclick="toast('Subscription flow opened')">Unlock for $4.99/mo</button>
+      </div>`:''}
+      <div class="comments">
+        <h3><i class="ti ti-message-circle" style="color:var(--accent)"></i> ${COMMENTS.length*43} Comments</h3>
+        <div class="comment-box">
+          <div class="comment"><div class="av"></div></div>
+          <input placeholder="Add a public comment..." />
+        </div>
+        ${COMMENTS.map(c=>`<div class="comment">
+          <div class="av"></div>
+          <div class="body">
+            <div class="head"><b>@${c.user}</b><span>${c.time} ago</span></div>
+            <div class="text">${c.text}</div>
+            <div class="actions">
+              <button><i class="ti ti-thumb-up"></i> ${c.likes}</button>
+              <button><i class="ti ti-thumb-down"></i></button>
+              <button>Reply</button>
+            </div>
+          </div>
+        </div>`).join('')}
+      </div>
+    </div>`;
+}
+
+/* ====================== STUDIO ====================== */
+const STUDIO_TABS = ['Overview','Realtime','Content','Analytics','Comments','Audience','Earnings'];
+let studioTab = 'Overview';
+
+function renderStudio(){
+  const tabs = `<div class="studio-head">
+    <h1><i class="ti ti-chart-bar"></i> Storyverse Studio</h1>
+    <p>Your channel: <b>@aria.vance</b> · 248K followers</p>
+  </div>
+  <div class="tabs">
+    ${STUDIO_TABS.map(t=>`<button class="tab ${t===studioTab?'active':''}" onclick="setStudioTab('${t}')">${t}</button>`).join('')}
+  </div>
+  <div class="studio-body" id="studioBody">${renderStudioTab()}</div>`;
+  setTimeout(initSpark,30);
+  return tabs;
+}
+function setStudioTab(t){studioTab=t;document.getElementById('page').innerHTML=renderStudio();}
+
+function renderStudioTab(){
+  if (studioTab==='Overview') return overviewTab();
+  if (studioTab==='Realtime') return realtimeTab();
+  if (studioTab==='Content') return contentTab();
+  if (studioTab==='Analytics') return analyticsTab();
+  if (studioTab==='Comments') return commentsTab();
+  if (studioTab==='Audience') return audienceTab();
+  if (studioTab==='Earnings') return earningsTab();
+}
+
+function overviewTab(){
+  return `
+    <div class="kpi-grid">
+      <div class="kpi"><small>Reads (28d)</small><b>421K</b><div class="delta"><i class="ti ti-trending-up"></i> +12.4%</div></div>
+      <div class="kpi"><small>New followers</small><b>3,812</b><div class="delta"><i class="ti ti-trending-up"></i> +8.1%</div></div>
+      <div class="kpi"><small>Watch time (hrs)</small><b>9,140</b><div class="delta"><i class="ti ti-trending-up"></i> +4.2%</div></div>
+      <div class="kpi"><small>Revenue (28d)</small><b>$1,248</b><div class="delta down"><i class="ti ti-trending-down"></i> -1.3%</div></div>
+    </div>
+    <div class="panel">
+      <h3><i class="ti ti-flame"></i> Top performing chapters</h3>
+      ${['Ch 12 — The Confession','Ch 1 — The Moonlit Kingdom','Ch 8 — Salt & Stars','Ch 5 — Last Train'].map((n,i)=>`
+        <div class="row"><div class="rk">${i+1}</div><div class="nm">${n}</div><div class="vl">${(98-i*12)}K</div></div>`).join('')}
+    </div>
+    <div class="panel">
+      <h3><i class="ti ti-bell"></i> Recent activity</h3>
+      <div class="row"><i class="ti ti-message-circle" style="color:var(--accent)"></i><div class="nm">42 new comments on Ch 12</div></div>
+      <div class="row"><i class="ti ti-heart" style="color:var(--accent)"></i><div class="nm">128 new likes today</div></div>
+      <div class="row"><i class="ti ti-user-plus" style="color:var(--accent)"></i><div class="nm">+312 followers this week</div></div>
+    </div>`;
+}
+
+function realtimeTab(){
+  return `
+    <div class="panel">
+      <h3><span class="live-dot"></span>Reading right now</h3>
+      <div class="rt-num">1,284<small>readers in the last 60 seconds</small></div>
+      <svg class="spark" id="spark" viewBox="0 0 300 80" preserveAspectRatio="none"></svg>
+    </div>
+    <div class="panel">
+      <h3><i class="ti ti-clock"></i> Reads · last 48 hours</h3>
+      <div class="rt-num" style="font-size:32px">38,420<small>+1,204 vs previous 48h</small></div>
+    </div>
+    <div class="panel">
+      <h3><i class="ti ti-list"></i> Top stories — live</h3>
+      ${[['The Moonlit Kingdom',412],['Saltwater Vows',308],['Coffee at 5 AM',201],['Last Train to Kyoto',172],['Voidwalker Protocol',91]].map(([n,v],i)=>`
+        <div class="row"><div class="rk">${i+1}</div><div class="nm">${n}</div><div class="vl">${v}</div></div>`).join('')}
+    </div>`;
+}
+
+function contentTab(){
+  return `<div class="panel">
+    <h3><i class="ti ti-books"></i> Your stories (9)</h3>
+    ${STORIES.map(s=>`<div class="row">
+      <div style="width:42px;height:56px;background:url('${s.cover}') center/cover;border-radius:4px;flex-shrink:0"></div>
+      <div class="nm" style="display:flex;flex-direction:column;align-items:flex-start"><span>${s.title}</span><small style="color:var(--muted);font-size:11px">${s.chapters} ch · ${s.reads} reads</small></div>
+      <button class="icon-btn"><i class="ti ti-edit"></i></button>
+    </div>`).join('')}
+    <button class="btn btn-primary" style="margin-top:14px" onclick="go('write')"><i class="ti ti-plus"></i> New story</button>
+  </div>`;
+}
+
+function analyticsTab(){
+  return `
+    <div class="kpi-grid">
+      <div class="kpi"><small>Impressions</small><b>2.1M</b></div>
+      <div class="kpi"><small>CTR</small><b>8.4%</b></div>
+      <div class="kpi"><small>Avg. read time</small><b>4:32</b></div>
+      <div class="kpi"><small>Completion rate</small><b>62%</b></div>
+    </div>
+    <div class="panel">
+      <h3><i class="ti ti-device-mobile"></i> Traffic source</h3>
+      ${[['Browse feed',46],['Search',23],['External / shared',14],['Notifications',11],['Direct',6]].map(([n,v])=>`
+        <div class="row"><div class="nm" style="max-width:120px">${n}</div><div class="bar"><span style="width:${v}%"></span></div><div class="vl">${v}%</div></div>`).join('')}
+    </div>
+    <div class="panel">
+      <h3><i class="ti ti-clock-play"></i> Watch time by chapter</h3>
+      ${[1,2,3,4,5,6].map(i=>{const v=20+Math.floor(Math.random()*70);return `
+        <div class="row"><div class="nm" style="max-width:80px">Ch ${i}</div><div class="bar"><span style="width:${v}%"></span></div><div class="vl">${v}%</div></div>`}).join('')}
+    </div>`;
+}
+
+function commentsTab(){
+  return `<div class="panel">
+    <h3><i class="ti ti-message-circle"></i> Inbox · 142 new</h3>
+    ${COMMENTS.concat(COMMENTS).map(c=>`<div class="comment">
+      <div class="av"></div>
+      <div class="body">
+        <div class="head"><b>@${c.user}</b><span>${c.time} ago · on Ch 12</span></div>
+        <div class="text">${c.text}</div>
+        <div class="actions"><button><i class="ti ti-arrow-back-up"></i> Reply</button><button><i class="ti ti-heart"></i> Heart</button><button><i class="ti ti-trash"></i> Remove</button></div>
+      </div>
+    </div>`).join('')}
+  </div>`;
+}
+
+function audienceTab(){
+  const countries = [['US','United States',38],['GB','United Kingdom',14],['IN','India',11],['CA','Canada',8],['AU','Australia',6],['NG','Nigeria',5],['DE','Germany',4],['PH','Philippines',4]];
+  return `
+    <div class="panel">
+      <h3><i class="ti ti-world"></i> Top geography</h3>
+      ${countries.map(([code,name,pct])=>`
+        <div class="geo-row">
+          <div class="geo-flag">${code}</div>
+          <div style="flex:1">
+            <div style="font-size:13px;font-weight:500;margin-bottom:3px">${name}</div>
+            <div class="bar" style="height:6px;background:#f2f2f2;border-radius:3px;overflow:hidden"><span style="display:block;height:100%;width:${pct*2.5}%;background:var(--accent)"></span></div>
+          </div>
+          <div class="vl">${pct}%</div>
+        </div>`).join('')}
+    </div>
+    <div class="panel">
+      <h3><i class="ti ti-language"></i> Top languages</h3>
+      ${[['English',78],['Spanish',9],['French',5],['Portuguese',4],['Other',4]].map(([n,v])=>`
+        <div class="row"><div class="nm" style="max-width:120px">${n}</div><div class="bar"><span style="width:${v}%"></span></div><div class="vl">${v}%</div></div>`).join('')}
+    </div>
+    <div class="panel">
+      <h3><i class="ti ti-users"></i> Age & gender</h3>
+      ${[['13–17',8],['18–24',32],['25–34',38],['35–44',14],['45+',8]].map(([n,v])=>`
+        <div class="row"><div class="nm" style="max-width:80px">${n}</div><div class="bar"><span style="width:${v*2}%"></span></div><div class="vl">${v}%</div></div>`).join('')}
+    </div>
+    <div class="panel">
+      <h3><i class="ti ti-device-mobile"></i> Device</h3>
+      ${[['Mobile',71],['Desktop',21],['Tablet',8]].map(([n,v])=>`
+        <div class="row"><div class="nm" style="max-width:90px">${n}</div><div class="bar"><span style="width:${v}%"></span></div><div class="vl">${v}%</div></div>`).join('')}
+    </div>`;
+}
+
+function earningsTab(){
+  return `
+    <div class="kpi-grid">
+      <div class="kpi"><small>Est. revenue (28d)</small><b>$1,248.40</b></div>
+      <div class="kpi"><small>Subscribers</small><b>1,084</b></div>
+      <div class="kpi"><small>Tips</small><b>$214</b></div>
+      <div class="kpi"><small>Next payout</small><b>Jun 1</b></div>
+    </div>
+    <div class="panel">
+      <h3><i class="ti ti-coin"></i> Revenue by source</h3>
+      ${[['Subscriptions',64],['Premium unlocks',22],['Tips',9],['Ad share',5]].map(([n,v])=>`
+        <div class="row"><div class="nm" style="max-width:140px">${n}</div><div class="bar"><span style="width:${v}%"></span></div><div class="vl">${v}%</div></div>`).join('')}
+    </div>`;
+}
+
+/* ====================== WRITE ====================== */
+function renderWrite(){
+  return `<div class="write-form">
+    <h1 style="margin:0;font-size:20px;display:flex;align-items:center;gap:8px"><i class="ti ti-pencil" style="color:var(--accent)"></i> New chapter</h1>
+    <div class="fg"><label>Story</label><select><option>The Moonlit Kingdom</option><option>+ New story</option></select></div>
+    <div class="fg"><label>Chapter title</label><input placeholder="Chapter 25 — Title here..." /></div>
+    <div class="fg"><label>Body</label><textarea placeholder="Start writing your chapter..."></textarea></div>
+    <div class="fg"><label>Visibility</label><select><option>Public</option><option>Premium</option><option>Draft</option></select></div>
+    <button class="btn btn-primary" onclick="toast('Chapter saved as draft')"><i class="ti ti-device-floppy"></i> Save draft</button>
+    <button class="btn btn-outline" onclick="toast('Chapter published')"><i class="ti ti-send"></i> Publish</button>
+  </div>`;
+}
+
+/* ====================== SEARCH ====================== */
+function openSearch(){document.getElementById('searchOverlay').classList.add('open');setTimeout(()=>document.getElementById('searchInput').focus(),50);}
+function closeSearch(){document.getElementById('searchOverlay').classList.remove('open');}
+function runSearch(){STATE.searchTerm=document.getElementById('searchInput').value;closeSearch();go('home');}
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.getElementById('searchOverlay').classList.contains('open'))runSearch();});
+
+/* ====================== AUTH ====================== */
+function openAuth(mode='signin'){document.getElementById('authModal').classList.add('open');switchAuth(mode);}
+function closeAuth(){document.getElementById('authModal').classList.remove('open');}
+function switchAuth(m){
+  document.getElementById('tabSignIn').classList.toggle('active',m==='signin');
+  document.getElementById('tabSignUp').classList.toggle('active',m==='signup');
+  document.getElementById('signinView').style.display=m==='signin'?'block':'none';
+  document.getElementById('signupView').style.display=m==='signup'?'block':'none';
+}
+function setRole(r){document.getElementById('roleReader').classList.toggle('active',r==='reader');document.getElementById('roleWriter').classList.toggle('active',r==='writer');}
+function doAuth(){closeAuth();toast('Welcome to StoryVerse');if(document.body.classList.contains('landing-mode'))enterApp();}
+
+/* ====================== SIDEBAR ====================== */
+function toggleSidebar(){document.getElementById('sidebar').classList.toggle('mobile-open');}
+
+/* ====================== TOAST ====================== */
+let toastT;
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2200);}
+
+/* ====================== SPARKLINE ====================== */
+function initSpark(){
+  const svg=document.getElementById('spark');if(!svg)return;
+  const pts=Array.from({length:30},()=>20+Math.random()*50);
+  const path=pts.map((y,i)=>(i?'L':'M')+(i*10)+' '+y).join(' ');
+  svg.innerHTML=`<path d="${path}" fill="none" stroke="#e63946" stroke-width="2"/><path d="${path} L290 80 L0 80 Z" fill="#fff0f0"/>`;
+}
+
+/* ====================== INIT ====================== */
+renderChips();
+// register service worker
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
